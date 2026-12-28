@@ -103,6 +103,57 @@ Push a version tag such as `v1.0.0` to publish `1.0.0`, `1.0`, and `1` tags. Pus
 
 **First-time package visibility:** GitHub may create GHCR packages as private. After the first successful publish, open each package under your GitHub profile, select **Package settings**, and change visibility to **Public** if you want unauthenticated public pulls.
 
+## Image signatures and verification
+
+Images published to GHCR are signed by the publishing workflow with **Cosign keyless signing**. GitHub Actions OIDC obtains a short-lived signing identity from Sigstore; no long-lived private signing key or repository secret is stored. The workflow signs each immutable image digest after publishing and immediately verifies the signature against this repository's workflow identity.
+
+Install Cosign, then verify an image (replace the tag with the one you want to verify):
+
+```bash
+cosign verify ghcr.io/amitkrjha1996/docker-golden-images/dotnet-aspnet-10:latest \
+  --certificate-identity-regexp '^https://github.com/amitkrjha1996/docker-golden-images/.github/workflows/build-and-scan.yml@refs/heads/main
+When an Azure subscription and ACR are available, configure GitHub repository secrets:
+- `AZURE_CLIENT_ID`
+- `AZURE_TENANT_ID`
+- `AZURE_SUBSCRIPTION_ID`
+- `ACR_NAME` (without `.azurecr.io`)
+
+Use GitHub Actions OIDC federation rather than a long-lived client secret. Grant only the minimum registry push permissions. Publishing is intentionally not enabled by default.
+
+No Azure subscription is needed to clone, build, run, or test this project locally or in GitHub Actions.
+
+## Security decisions
+- Start from official, versioned upstream images.
+- Use non-root runtime identities.
+- Exclude local secrets, caches, and build output through `.dockerignore`.
+- Scan images before any optional publishing.
+- Never put passwords, tokens, certificates, or private registry credentials in Dockerfiles, build arguments, or committed files.
+- Before production adoption, pin third-party GitHub Actions to reviewed immutable commit SHAs and review upstream image digests.
+
+## Roadmap
+- [ ] Validate builds on a local Docker Engine.
+- [ ] Add image size and build-time reports.
+- [ ] Retain SBOM and provenance artifacts for releases.
+- [x] Publish SBOM and provenance attestations with images.
+- [x] Sign and verify published images with keyless Cosign.
+- [ ] Add scheduled rebuilds for upstream security updates.
+- [ ] Add optional OIDC-based ACR publishing.
+- [ ] Add multi-architecture builds (`linux/amd64`, `linux/arm64`).
+- [ ] Publish versioned release notes and compatibility matrix.
+
+## Disclaimer
+Independent learning and portfolio project. Not affiliated with Microsoft, Docker, or any employer. Verify upstream tags and security advisories before production use.
+
+## License
+MIT. See [LICENSE](LICENSE).
+ \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com
+```
+
+Use the corresponding package name (`dotnet-sdk-10` or `node-22`) to verify the other images. For version-tagged releases, adjust the certificate identity to the corresponding `refs/tags/v...` identity. Verification checks the signature, signing certificate identity, OIDC issuer, and image digest.
+
+See the [Sigstore Cosign documentation](https://docs.sigstore.dev/) for installation and verification details.
+
 ## Optional ACR publishing
 When an Azure subscription and ACR are available, configure GitHub repository secrets:
 - `AZURE_CLIENT_ID`
