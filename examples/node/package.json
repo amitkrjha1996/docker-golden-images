@@ -1,0 +1,7 @@
+{
+  "name": "golden-node-sample",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Minimal health endpoint for the Docker Golden Images portfolio project",
+  "scripts": { "start": "node server.js" }
+}
