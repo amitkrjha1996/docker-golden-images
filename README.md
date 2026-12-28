@@ -188,3 +188,28 @@ Independent learning and portfolio project. Not affiliated with Microsoft, Docke
 
 ## License
 MIT. See [LICENSE](LICENSE).
+
+## Pull and verify published images
+
+The publishing workflow now performs a registry pull of each image by immutable digest after Cosign verification. You can repeat the check from a clean machine with Docker and Cosign installed:
+
+```bash
+cosign verify ghcr.io/amitkrjha1996/docker-golden-images/dotnet-aspnet-10:latest \
+  --certificate-identity-regexp '^https://github.com/amitkrjha1996/docker-golden-images/.github/workflows/build-and-scan.yml@refs/heads/main$' \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com
+
+docker pull ghcr.io/amitkrjha1996/docker-golden-images/dotnet-aspnet-10:latest
+docker pull ghcr.io/amitkrjha1996/docker-golden-images/dotnet-sdk-10:latest
+docker pull ghcr.io/amitkrjha1996/docker-golden-images/node-22:latest
+```
+
+To publish a versioned release after the main-branch checks pass, create and push an annotated Git tag:
+
+```bash
+git checkout main
+git pull origin main
+git tag -a v1.0.0 -m "Release v1.0.0"
+git push origin v1.0.0
+```
+
+The tag push triggers the same build, scan, publish, SBOM, provenance, signing, verification, and registry-pull workflow. It publishes version tags alongside the immutable SHA tag.
