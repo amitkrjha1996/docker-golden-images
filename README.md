@@ -17,17 +17,7 @@ The SDK image is a build-tool image. Use the ASP.NET runtime image for deployed 
 
 ## Architecture
 
-    flowchart LR
-      SRC[Source code] --> GH[GitHub Actions]
-      GH --> BUILD[Build three golden images]
-      BUILD --> SCAN[Trivy vulnerability scan]
-      SCAN -->|Pass| REG[GitHub Container Registry]
-      SCAN -->|Fail| STOP[Fail workflow]
-      REG --> SBOM[SBOM and provenance]
-      REG --> SIGN[Keyless Cosign signature]
-      SIGN --> VERIFY[Verify signature and digest]
-      VERIFY --> SMOKE[Build and smoke-test sample apps]
-      SMOKE --> READY[Verified image release]
+See the [CI/CD architecture diagram](docs/architecture.md) for the build, scan, publish, sign, verify, and smoke-test flow.
 
 ## Repository layout
 
