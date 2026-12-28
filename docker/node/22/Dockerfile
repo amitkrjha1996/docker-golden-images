@@ -8,6 +8,9 @@ LABEL org.opencontainers.image.title="Golden Node.js 22" \
 ENV NODE_ENV=production \
     NODE_OPTIONS=--enable-source-maps
 
+RUN npm install --global npm@latest \
+    && npm cache clean --force
+
 WORKDIR /app
 USER node
 EXPOSE 3000
