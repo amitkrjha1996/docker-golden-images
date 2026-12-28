@@ -1,0 +1,125 @@
+# Docker Golden Images
+
+Reusable, security-conscious base images for **.NET 10** and **Node.js 22**.
+
+> Independent portfolio project. Contains no employer-specific configuration, credentials, or private registry endpoints.
+
+## Goals
+- Standardize .NET and Node.js container foundations.
+- Use versioned official upstream images, not floating `latest` tags.
+- Run runtime workloads as non-root.
+- Separate build tooling from production runtime.
+- Build and scan images in GitHub Actions.
+- Keep Azure Container Registry (ACR) publishing optional.
+
+## Image matrix
+
+| Image | Dockerfile | Upstream |
+|---|---|---|
+| .NET 10 ASP.NET runtime | `docker/dotnet/10/runtime.Dockerfile` | `mcr.microsoft.com/dotnet/aspnet:10.0` |
+| .NET 10 SDK | `docker/dotnet/10/sdk.Dockerfile` | `mcr.microsoft.com/dotnet/sdk:10.0` |
+| Node.js 22 | `docker/node/22/Dockerfile` | `node:22-bookworm-slim` |
+
+The SDK image is for build/test stages. Use the ASP.NET runtime image for deployed ASP.NET Core applications.
+
+## Structure
+```text
+.github/workflows/build-and-scan.yml
+.github/dependabot.yml
+docker/dotnet/10/{runtime,sdk}.Dockerfile
+docker/node/22/Dockerfile
+examples/dotnet/Dockerfile
+examples/dotnet/src/{GoldenImages.Sample.csproj,Program.cs}
+examples/node/{Dockerfile,package.json,server.js}
+scripts/build-local.sh
+.dockerignore
+LICENSE
+README.md
+```
+
+## Prerequisites
+- Docker Engine with BuildKit / Buildx
+- Git
+- Optional: Azure CLI and an ACR instance
+
+Check tools:
+```bash
+docker --version
+docker buildx version
+git --version
+```
+
+## Build locally
+Run from the repository root:
+```bash
+docker build -f docker/dotnet/10/runtime.Dockerfile -t golden-dotnet-aspnet:10 .
+docker build -f docker/dotnet/10/sdk.Dockerfile -t golden-dotnet-sdk:10 .
+docker build -f docker/node/22/Dockerfile -t golden-node:22 .
+```
+
+Or:
+```bash
+chmod +x scripts/build-local.sh
+./scripts/build-local.sh
+```
+
+Check runtime users:
+```bash
+docker image inspect golden-dotnet-aspnet:10 --format '{{.Config.User}}'
+docker image inspect golden-node:22 --format '{{.Config.User}}'
+```
+Runtime images should not run as root. The SDK image is a build-tool image, not a production runtime.
+
+## Run sample applications
+
+### Node.js
+```bash
+docker build -f examples/node/Dockerfile -t golden-node-sample .
+docker run --rm -p 3000:3000 golden-node-sample
+```
+Open http://localhost:3000/health.
+
+### .NET 10
+```bash
+docker build -f examples/dotnet/Dockerfile -t golden-dotnet-sample .
+docker run --rm -p 8080:8080 golden-dotnet-sample
+```
+Open http://localhost:8080/health.
+
+## CI and scanning
+The Build and Scan workflow builds each base image on pushes and pull requests, then scans it with Trivy. It fails on CRITICAL vulnerabilities and does not publish images or require Azure credentials. Review findings and rebuild after upstream updates. A clean scan is a point-in-time result, not a guarantee of zero vulnerabilities.
+
+## Optional ACR publishing
+When an Azure subscription and ACR are available, configure GitHub repository secrets:
+- `AZURE_CLIENT_ID`
+- `AZURE_TENANT_ID`
+- `AZURE_SUBSCRIPTION_ID`
+- `ACR_NAME` (without `.azurecr.io`)
+
+Use GitHub Actions OIDC federation rather than a long-lived client secret. Grant only the minimum registry push permissions. Publishing is intentionally not enabled by default.
+
+No Azure subscription is needed to clone, build, run, or test this project locally or in GitHub Actions.
+
+## Security decisions
+- Start from official, versioned upstream images.
+- Use non-root runtime identities.
+- Exclude local secrets, caches, and build output through `.dockerignore`.
+- Scan images before any optional publishing.
+- Never put passwords, tokens, certificates, or private registry credentials in Dockerfiles, build arguments, or committed files.
+- Before production adoption, pin third-party GitHub Actions to reviewed immutable commit SHAs and review upstream image digests.
+
+## Roadmap
+- [ ] Validate builds on a local Docker Engine.
+- [ ] Add image size and build-time reports.
+- [ ] Generate SBOMs and retain scan artifacts.
+- [ ] Add image signing and provenance attestations.
+- [ ] Add scheduled rebuilds for upstream security updates.
+- [ ] Add optional OIDC-based ACR publishing.
+- [ ] Add multi-architecture builds (`linux/amd64`, `linux/arm64`).
+- [ ] Publish versioned release notes and compatibility matrix.
+
+## Disclaimer
+Independent learning and portfolio project. Not affiliated with Microsoft, Docker, or any employer. Verify upstream tags and security advisories before production use.
+
+## License
+MIT. See [LICENSE](LICENSE).
