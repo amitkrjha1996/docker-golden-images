@@ -63,6 +63,7 @@ jobs:
     permissions:
       contents: read
       packages: write
+      id-token: write
     strategy:
       fail-fast: false
       matrix:
@@ -101,6 +102,7 @@ jobs:
             type=semver,pattern={{major}}
 
       - name: Build and publish image
+        id: build
         uses: docker/build-push-action@v6
         with:
           context: .
@@ -112,3 +114,21 @@ jobs:
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
+      - name: Install Cosign
+        uses: sigstore/cosign-installer@v4.0.0
+
+      - name: Sign image digest with keyless Sigstore
+        env:
+          IMAGE: ghcr.io/amitkrjha1996/docker-golden-images/${{ matrix.image.name }}
+          DIGEST: ${{ steps.build.outputs.digest }}
+        run: cosign sign --yes "${IMAGE}@${DIGEST}"
+
+      - name: Verify image signature
+        env:
+          IMAGE: ghcr.io/amitkrjha1996/docker-golden-images/${{ matrix.image.name }}
+          DIGEST: ${{ steps.build.outputs.digest }}
+          EXPECTED_IDENTITY: https://github.com/amitkrjha1996/docker-golden-images/.github/workflows/build-and-scan.yml@${{ github.ref }}
+        run: |
+          cosign verify "${IMAGE}@${DIGEST}" \
+            --certificate-identity "${EXPECTED_IDENTITY}" \
+            --certificate-oidc-issuer "https://token.actions.githubusercontent.com"
