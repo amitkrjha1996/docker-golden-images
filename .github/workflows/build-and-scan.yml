@@ -139,3 +139,54 @@ jobs:
         run: |
           docker pull "${IMAGE}@${DIGEST}"
           docker image inspect "${IMAGE}@${DIGEST}" --format 'Pulled image: {{.RepoDigests}}'
+
+  sample-app-smoke-tests:
+    name: Sample application smoke tests
+    needs: publish-to-ghcr
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build Node.js sample on the golden image
+        run: docker build -f examples/node/Dockerfile -t golden-node-sample .
+
+      - name: Run and test Node.js sample
+        run: |
+          docker run -d --name golden-node-test -p 3000:3000 golden-node-sample
+          trap 'docker rm -f golden-node-test >/dev/null 2>&1 || true' EXIT
+          for attempt in {1..20}; do
+            if curl --fail --silent http://localhost:3000/health; then
+              exit 0
+            fi
+            sleep 2
+          done
+          docker logs golden-node-test
+          exit 1
+
+      - name: Build .NET sample on the golden images
+        run: docker build -f examples/dotnet/Dockerfile -t golden-dotnet-sample .
+
+      - name: Run and test .NET sample
+        run: |
+          docker run -d --name golden-dotnet-test -p 8080:8080 golden-dotnet-sample
+          trap 'docker rm -f golden-dotnet-test >/dev/null 2>&1 || true' EXIT
+          for attempt in {1..20}; do
+            if curl --fail --silent http://localhost:8080/health; then
+              exit 0
+            fi
+            sleep 2
+          done
+          docker logs golden-dotnet-test
+          exit 1
