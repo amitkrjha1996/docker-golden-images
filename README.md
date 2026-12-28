@@ -87,7 +87,7 @@ docker run --rm -p 8080:8080 golden-dotnet-sample
 Open http://localhost:8080/health.
 
 ## CI and scanning
-The Build, Scan and Publish workflow builds each base image on pushes and pull requests, then scans it with Trivy. It fails on CRITICAL vulnerabilities. On pushes to `main` and version tags (`v*`), it publishes the images to GitHub Container Registry (GHCR) using the built-in `GITHUB_TOKEN`. No personal access token or Azure subscription is required. Review findings and rebuild after upstream updates. A clean scan is a point-in-time result, not a guarantee of zero vulnerabilities.
+The Build, Scan and Publish workflow builds each base image on pushes and pull requests, then scans it with Trivy. It fails on CRITICAL vulnerabilities. On pushes to `main` and version tags (`v*`), it publishes the images to GitHub Container Registry (GHCR) using the built-in `GITHUB_TOKEN`. Published images include BuildKit SBOM and provenance attestations (`sbom: true`, `provenance: mode=max`). No personal access token or Azure subscription is required. Review findings and rebuild after upstream updates. A clean scan is a point-in-time result, not a guarantee of zero vulnerabilities.
 
 ## Pull published images from GHCR
 
