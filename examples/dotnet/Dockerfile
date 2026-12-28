@@ -9,7 +9,7 @@ RUN dotnet publish GoldenImages.Sample.csproj -c Release -o /out --no-restore
 FROM ghcr.io/amitkrjha1996/docker-golden-images/dotnet-aspnet-10:latest AS runtime
 WORKDIR /app
 ENV ASPNETCORE_HTTP_PORTS=8080
-COPY --from=build --chown=app:app /out/ ./
-USER app
+COPY --from=build --chown=$APP_UID:$APP_UID /out/ ./
+USER $APP_UID
 EXPOSE 8080
 ENTRYPOINT ["dotnet", "GoldenImages.Sample.dll"]
