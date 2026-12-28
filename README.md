@@ -98,6 +98,10 @@ The [Build, Scan and Publish workflow](.github/workflows/build-and-scan.yml):
 
 Pull requests, manual runs, and the weekly scheduled run build and scan images. Publishing and registry smoke tests run only for push events covered by the workflow triggers. No Azure subscription, ACR, or personal access token is required for the GitHub-hosted workflow.
 
+## Verification evidence
+
+The [verified GitHub Actions run](https://github.com/amitkrjha1996/docker-golden-images/actions/runs/52227788824) completed successfully. The workflow builds and scans the three golden images, publishes on supported push events, signs image digests, and runs sample application smoke tests. Check the run details for the exact jobs and results.
+
 ## Pull published images
 
 After a successful push to main, the workflow publishes these image names:
