@@ -1,215 +1,178 @@
 # Docker Golden Images
 
-Reusable, security-conscious base images for **.NET 10** and **Node.js 22**.
+[![Build, Scan and Publish](https://github.com/amitkrjha1996/docker-golden-images/actions/workflows/build-and-scan.yml/badge.svg?branch=main)](https://github.com/amitkrjha1996/docker-golden-images/actions/workflows/build-and-scan.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
-> Independent portfolio project. Contains no employer-specific configuration, credentials, or private registry endpoints.
+Reusable, security-conscious container base images for **.NET 10** and **Node.js 22**. This independent portfolio project demonstrates repeatable image builds, vulnerability scanning, GHCR publishing, SBOM/provenance generation, keyless signing, and sample-application smoke tests.
 
-## Goals
-- Standardize .NET and Node.js container foundations.
-- Use versioned official upstream images, not floating `latest` tags.
-- Run runtime workloads as non-root.
-- Separate build tooling from production runtime.
-- Build and scan images in GitHub Actions.
-- Keep Azure Container Registry (ACR) publishing optional.
+## Image catalogue
 
-## Image matrix
-
-| Image | Dockerfile | Upstream |
+| Image | Dockerfile | Intended use |
 |---|---|---|
-| .NET 10 ASP.NET runtime | `docker/dotnet/10/runtime.Dockerfile` | `mcr.microsoft.com/dotnet/aspnet:10.0` |
-| .NET 10 SDK | `docker/dotnet/10/sdk.Dockerfile` | `mcr.microsoft.com/dotnet/sdk:10.0` |
-| Node.js 22 | `docker/node/22/Dockerfile` | `node:22-bookworm-slim` |
+| .NET 10 ASP.NET runtime | docker/dotnet/10/runtime.Dockerfile | Run ASP.NET Core applications |
+| .NET 10 SDK | docker/dotnet/10/sdk.Dockerfile | Build and test .NET applications |
+| Node.js 22 | docker/node/22/Dockerfile | Run Node.js applications |
 
-The SDK image is for build/test stages. Use the ASP.NET runtime image for deployed ASP.NET Core applications.
+The SDK image is a build-tool image. Use the ASP.NET runtime image for deployed .NET applications.
 
-## Structure
-```text
-.github/workflows/build-and-scan.yml
-.github/dependabot.yml
-docker/dotnet/10/{runtime,sdk}.Dockerfile
-docker/node/22/Dockerfile
-examples/dotnet/Dockerfile
-examples/dotnet/src/{GoldenImages.Sample.csproj,Program.cs}
-examples/node/{Dockerfile,package.json,server.js}
-scripts/build-local.sh
-.dockerignore
-LICENSE
-README.md
-```
+## Architecture
+
+    flowchart LR
+      SRC[Source code] --> GH[GitHub Actions]
+      GH --> BUILD[Build three golden images]
+      BUILD --> SCAN[Trivy vulnerability scan]
+      SCAN -->|Pass| REG[GitHub Container Registry]
+      SCAN -->|Fail| STOP[Fail workflow]
+      REG --> SBOM[SBOM and provenance]
+      REG --> SIGN[Keyless Cosign signature]
+      SIGN --> VERIFY[Verify signature and digest]
+      VERIFY --> SMOKE[Build and smoke-test sample apps]
+      SMOKE --> READY[Verified image release]
+
+## Repository layout
+
+    .github/
+      dependabot.yml
+      workflows/build-and-scan.yml
+    docker/
+      dotnet/10/runtime.Dockerfile
+      dotnet/10/sdk.Dockerfile
+      node/22/Dockerfile
+    examples/
+      dotnet/
+      node/
+    scripts/build-local.sh
+    .dockerignore
+    README.md
+    LICENSE
 
 ## Prerequisites
+
 - Docker Engine with BuildKit / Buildx
 - Git
-- Optional: Azure CLI and an ACR instance
+- Optional: Azure CLI and an Azure Container Registry (ACR) for a future ACR publishing extension
 
-Check tools:
-```bash
-docker --version
-docker buildx version
-git --version
-```
+Check the local tools:
+
+    docker --version
+    docker buildx version
+    git --version
 
 ## Build locally
-Run from the repository root:
-```bash
-docker build -f docker/dotnet/10/runtime.Dockerfile -t golden-dotnet-aspnet:10 .
-docker build -f docker/dotnet/10/sdk.Dockerfile -t golden-dotnet-sdk:10 .
-docker build -f docker/node/22/Dockerfile -t golden-node:22 .
-```
 
-Or:
-```bash
-chmod +x scripts/build-local.sh
-./scripts/build-local.sh
-```
+Run these commands from the repository root:
 
-Check runtime users:
-```bash
-docker image inspect golden-dotnet-aspnet:10 --format '{{.Config.User}}'
-docker image inspect golden-node:22 --format '{{.Config.User}}'
-```
-Runtime images should not run as root. The SDK image is a build-tool image, not a production runtime.
+    docker build -f docker/dotnet/10/runtime.Dockerfile -t golden-dotnet-aspnet:10 .
+    docker build -f docker/dotnet/10/sdk.Dockerfile -t golden-dotnet-sdk:10 .
+    docker build -f docker/node/22/Dockerfile -t golden-node:22 .
+
+Or use the helper:
+
+    chmod +x scripts/build-local.sh
+    ./scripts/build-local.sh
+
+Check the configured runtime users:
+
+    docker image inspect golden-dotnet-aspnet:10 --format '{{.Config.User}}'
+    docker image inspect golden-node:22 --format '{{.Config.User}}'
+
+Runtime images are configured to run as non-root. The SDK image is intended for build stages and is not a production runtime image.
 
 ## Run sample applications
 
-### Node.js
-```bash
-docker build -f examples/node/Dockerfile -t golden-node-sample .
-docker run --rm -p 3000:3000 golden-node-sample
-```
+### Node.js sample
+
+    docker build -f examples/node/Dockerfile -t golden-node-sample .
+    docker run --rm -p 3000:3000 golden-node-sample
+
 Open http://localhost:3000/health.
 
-### .NET 10
-```bash
-docker build -f examples/dotnet/Dockerfile -t golden-dotnet-sample .
-docker run --rm -p 8080:8080 golden-dotnet-sample
-```
+### .NET sample
+
+    docker build -f examples/dotnet/Dockerfile -t golden-dotnet-sample .
+    docker run --rm -p 8080:8080 golden-dotnet-sample
+
 Open http://localhost:8080/health.
 
-## CI and scanning
-The Build, Scan and Publish workflow builds each base image on pushes and pull requests, then scans it with Trivy. It fails on CRITICAL vulnerabilities. On pushes to `main` and version tags (`v*`), it publishes the images to GitHub Container Registry (GHCR) using the built-in `GITHUB_TOKEN`. Published images include BuildKit SBOM and provenance attestations (`sbom: true`, `provenance: mode=max`). No personal access token or Azure subscription is required. Review findings and rebuild after upstream updates. A clean scan is a point-in-time result, not a guarantee of zero vulnerabilities.
+## CI, security scanning and publishing
 
-## Pull published images from GHCR
+The [Build, Scan and Publish workflow](.github/workflows/build-and-scan.yml):
 
-After the first successful publish, pull the images with:
+1. Builds the .NET ASP.NET runtime, .NET SDK, and Node.js images.
+2. Scans each built image with Trivy and fails on unresolved **CRITICAL** vulnerabilities.
+3. On pushes to main and version tags (v*), publishes the scanned images to GHCR.
+4. Generates SBOM and provenance attestations during publishing.
+5. Signs each immutable image digest using keyless Sigstore Cosign.
+6. Verifies the signature against the expected GitHub Actions identity and OIDC issuer.
+7. Pulls the published digest and runs Node.js and .NET sample-app smoke tests.
 
-```bash
-docker pull ghcr.io/amitkrjha1996/docker-golden-images/dotnet-aspnet-10:latest
-docker pull ghcr.io/amitkrjha1996/docker-golden-images/dotnet-sdk-10:latest
-docker pull ghcr.io/amitkrjha1996/docker-golden-images/node-22:latest
-```
+Pull requests and manual workflow runs build and scan images. Publishing and registry smoke tests run only for push events covered by the workflow triggers. No Azure subscription, ACR, or personal access token is required for the GitHub-hosted workflow.
 
-Push a version tag such as `v1.0.0` to publish `1.0.0`, `1.0`, and `1` tags. Pushes to `main` update `latest`.
+## Pull published images
 
-**First-time package visibility:** GitHub may create GHCR packages as private. After the first successful publish, open each package under your GitHub profile, select **Package settings**, and change visibility to **Public** if you want unauthenticated public pulls.
+After a successful push to main, the workflow publishes these image names:
 
-## Image signatures and verification
+    docker pull ghcr.io/amitkrjha1996/docker-golden-images/dotnet-aspnet-10:latest
+    docker pull ghcr.io/amitkrjha1996/docker-golden-images/dotnet-sdk-10:latest
+    docker pull ghcr.io/amitkrjha1996/docker-golden-images/node-22:latest
 
-Images published to GHCR are signed by the publishing workflow with **Cosign keyless signing**. GitHub Actions OIDC obtains a short-lived signing identity from Sigstore; no long-lived private signing key or repository secret is stored. The workflow signs each immutable image digest after publishing and immediately verifies the signature against this repository's workflow identity.
+For a versioned release, push an annotated tag:
 
-Install Cosign, then verify an image (replace the tag with the one you want to verify):
+    git checkout main
+    git pull origin main
+    git tag -a v1.0.0 -m "Release v1.0.0"
+    git push origin v1.0.0
 
-```bash
-cosign verify ghcr.io/amitkrjha1996/docker-golden-images/dotnet-aspnet-10:latest \
-  --certificate-identity-regexp '^https://github.com/amitkrjha1996/docker-golden-images/.github/workflows/build-and-scan.yml@refs/heads/main
-When an Azure subscription and ACR are available, configure GitHub repository secrets:
-- `AZURE_CLIENT_ID`
-- `AZURE_TENANT_ID`
-- `AZURE_SUBSCRIPTION_ID`
-- `ACR_NAME` (without `.azurecr.io`)
+The workflow publishes version tags alongside the immutable SHA tag. A push to main updates latest.
 
-Use GitHub Actions OIDC federation rather than a long-lived client secret. Grant only the minimum registry push permissions. Publishing is intentionally not enabled by default.
+**First-time package visibility:** GitHub may create GHCR packages as private. To allow unauthenticated public pulls, open each package under your GitHub profile, select **Package settings**, and change visibility to **Public**. Do not assume the package is public until you verify its settings.
 
-No Azure subscription is needed to clone, build, run, or test this project locally or in GitHub Actions.
+## Verify image signatures
 
-## Security decisions
-- Start from official, versioned upstream images.
-- Use non-root runtime identities.
-- Exclude local secrets, caches, and build output through `.dockerignore`.
-- Scan images before any optional publishing.
-- Never put passwords, tokens, certificates, or private registry credentials in Dockerfiles, build arguments, or committed files.
-- Before production adoption, pin third-party GitHub Actions to reviewed immutable commit SHAs and review upstream image digests.
+Install Cosign and verify an image using its published tag:
 
-## Roadmap
-- [ ] Validate builds on a local Docker Engine.
-- [ ] Add image size and build-time reports.
-- [ ] Retain SBOM and provenance artifacts for releases.
-- [x] Publish SBOM and provenance attestations with images.
-- [x] Sign and verify published images with keyless Cosign.
-- [ ] Add scheduled rebuilds for upstream security updates.
-- [ ] Add optional OIDC-based ACR publishing.
-- [ ] Add multi-architecture builds (`linux/amd64`, `linux/arm64`).
-- [ ] Publish versioned release notes and compatibility matrix.
+    cosign verify ghcr.io/amitkrjha1996/docker-golden-images/dotnet-aspnet-10:latest \
+      --certificate-identity-regexp '^https://github.com/amitkrjha1996/docker-golden-images/.github/workflows/build-and-scan.yml@refs/heads/main$' \
+      --certificate-oidc-issuer 'https://token.actions.githubusercontent.com'
 
-## Disclaimer
-Independent learning and portfolio project. Not affiliated with Microsoft, Docker, or any employer. Verify upstream tags and security advisories before production use.
-
-## License
-MIT. See [LICENSE](LICENSE).
- \
-  --certificate-oidc-issuer https://token.actions.githubusercontent.com
-```
-
-Use the corresponding package name (`dotnet-sdk-10` or `node-22`) to verify the other images. For version-tagged releases, adjust the certificate identity to the corresponding `refs/tags/v...` identity. Verification checks the signature, signing certificate identity, OIDC issuer, and image digest.
+Use the corresponding package name (dotnet-sdk-10 or node-22) to verify the other images. For a tag-triggered release, the signing identity contains the tag ref instead of refs/heads/main. Verification checks the signature, certificate identity, OIDC issuer, and image digest.
 
 See the [Sigstore Cosign documentation](https://docs.sigstore.dev/) for installation and verification details.
 
-## Optional ACR publishing
-When an Azure subscription and ACR are available, configure GitHub repository secrets:
-- `AZURE_CLIENT_ID`
-- `AZURE_TENANT_ID`
-- `AZURE_SUBSCRIPTION_ID`
-- `ACR_NAME` (without `.azurecr.io`)
+## Optional Azure Container Registry publishing
 
-Use GitHub Actions OIDC federation rather than a long-lived client secret. Grant only the minimum registry push permissions. Publishing is intentionally not enabled by default.
+The current workflow publishes to GHCR. ACR publishing is a future extension and requires an Azure subscription, an ACR instance, and a federated identity. When implementing it, use GitHub Actions OIDC rather than a long-lived client secret and grant only the minimum registry push permissions.
 
-No Azure subscription is needed to clone, build, run, or test this project locally or in GitHub Actions.
+No Azure subscription is needed to clone, build, run, test, scan, or publish this project to GHCR.
 
-## Security decisions
-- Start from official, versioned upstream images.
-- Use non-root runtime identities.
-- Exclude local secrets, caches, and build output through `.dockerignore`.
-- Scan images before any optional publishing.
-- Never put passwords, tokens, certificates, or private registry credentials in Dockerfiles, build arguments, or committed files.
-- Before production adoption, pin third-party GitHub Actions to reviewed immutable commit SHAs and review upstream image digests.
+## Security decisions and limitations
+
+- Use official, versioned upstream image tags rather than floating latest base tags.
+- Run application runtime images as non-root.
+- Scan images before publishing.
+- Publish SBOM and provenance attestations.
+- Sign immutable image digests with keyless Cosign.
+- Keep credentials out of Dockerfiles, build arguments, and committed files.
+- A clean Trivy result is a point-in-time result, not a guarantee that an image has no vulnerabilities.
+- Before production adoption, review upstream image digests and pin third-party GitHub Actions to reviewed immutable commit SHAs.
 
 ## Roadmap
-- [ ] Validate builds on a local Docker Engine.
-- [ ] Add image size and build-time reports.
-- [ ] Generate SBOMs and retain scan artifacts.
-- [ ] Add image signing and provenance attestations.
+
+- [x] Build .NET 10 runtime and SDK images and Node.js 22 image.
+- [x] Scan built images with Trivy.
+- [x] Publish images to GHCR on main and version-tag pushes.
+- [x] Generate SBOM and provenance attestations.
+- [x] Sign and verify published images with keyless Cosign.
+- [x] Pull published image digests and smoke-test sample applications.
 - [ ] Add scheduled rebuilds for upstream security updates.
 - [ ] Add optional OIDC-based ACR publishing.
-- [ ] Add multi-architecture builds (`linux/amd64`, `linux/arm64`).
-- [ ] Publish versioned release notes and compatibility matrix.
+- [ ] Add multi-architecture builds (linux/amd64, linux/arm64).
+- [ ] Publish versioned release notes and a compatibility matrix.
 
 ## Disclaimer
+
 Independent learning and portfolio project. Not affiliated with Microsoft, Docker, or any employer. Verify upstream tags and security advisories before production use.
 
 ## License
+
 MIT. See [LICENSE](LICENSE).
-
-## Pull and verify published images
-
-The publishing workflow now performs a registry pull of each image by immutable digest after Cosign verification. You can repeat the check from a clean machine with Docker and Cosign installed:
-
-```bash
-cosign verify ghcr.io/amitkrjha1996/docker-golden-images/dotnet-aspnet-10:latest \
-  --certificate-identity-regexp '^https://github.com/amitkrjha1996/docker-golden-images/.github/workflows/build-and-scan.yml@refs/heads/main$' \
-  --certificate-oidc-issuer https://token.actions.githubusercontent.com
-
-docker pull ghcr.io/amitkrjha1996/docker-golden-images/dotnet-aspnet-10:latest
-docker pull ghcr.io/amitkrjha1996/docker-golden-images/dotnet-sdk-10:latest
-docker pull ghcr.io/amitkrjha1996/docker-golden-images/node-22:latest
-```
-
-To publish a versioned release after the main-branch checks pass, create and push an annotated Git tag:
-
-```bash
-git checkout main
-git pull origin main
-git tag -a v1.0.0 -m "Release v1.0.0"
-git push origin v1.0.0
-```
-
-The tag push triggers the same build, scan, publish, SBOM, provenance, signing, verification, and registry-pull workflow. It publishes version tags alongside the immutable SHA tag.
