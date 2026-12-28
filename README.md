@@ -87,7 +87,21 @@ docker run --rm -p 8080:8080 golden-dotnet-sample
 Open http://localhost:8080/health.
 
 ## CI and scanning
-The Build and Scan workflow builds each base image on pushes and pull requests, then scans it with Trivy. It fails on CRITICAL vulnerabilities and does not publish images or require Azure credentials. Review findings and rebuild after upstream updates. A clean scan is a point-in-time result, not a guarantee of zero vulnerabilities.
+The Build, Scan and Publish workflow builds each base image on pushes and pull requests, then scans it with Trivy. It fails on CRITICAL vulnerabilities. On pushes to `main` and version tags (`v*`), it publishes the images to GitHub Container Registry (GHCR) using the built-in `GITHUB_TOKEN`. No personal access token or Azure subscription is required. Review findings and rebuild after upstream updates. A clean scan is a point-in-time result, not a guarantee of zero vulnerabilities.
+
+## Pull published images from GHCR
+
+After the first successful publish, pull the images with:
+
+```bash
+docker pull ghcr.io/amitkrjha1996/docker-golden-images/dotnet-aspnet-10:latest
+docker pull ghcr.io/amitkrjha1996/docker-golden-images/dotnet-sdk-10:latest
+docker pull ghcr.io/amitkrjha1996/docker-golden-images/node-22:latest
+```
+
+Push a version tag such as `v1.0.0` to publish `1.0.0`, `1.0`, and `1` tags. Pushes to `main` update `latest`.
+
+**First-time package visibility:** GitHub may create GHCR packages as private. After the first successful publish, open each package under your GitHub profile, select **Package settings**, and change visibility to **Public** if you want unauthenticated public pulls.
 
 ## Optional ACR publishing
 When an Azure subscription and ACR are available, configure GitHub repository secrets:
