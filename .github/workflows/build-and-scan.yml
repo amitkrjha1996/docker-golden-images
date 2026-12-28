@@ -91,7 +91,7 @@ jobs:
 
       - name: Generate image tags
         id: meta
-        uses: docker/metadata-action@v5
+        uses: docker/metadata-action@v6
         with:
           images: ghcr.io/amitkrjha1996/docker-golden-images/${{ matrix.image.name }}
           tags: |
