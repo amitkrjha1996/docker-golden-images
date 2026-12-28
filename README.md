@@ -96,7 +96,7 @@ The [Build, Scan and Publish workflow](.github/workflows/build-and-scan.yml):
 6. Verifies the signature against the expected GitHub Actions identity and OIDC issuer.
 7. Pulls the published digest and runs Node.js and .NET sample-app smoke tests.
 
-Pull requests and manual workflow runs build and scan images. Publishing and registry smoke tests run only for push events covered by the workflow triggers. No Azure subscription, ACR, or personal access token is required for the GitHub-hosted workflow.
+Pull requests, manual runs, and the weekly scheduled run build and scan images. Publishing and registry smoke tests run only for push events covered by the workflow triggers. No Azure subscription, ACR, or personal access token is required for the GitHub-hosted workflow.
 
 ## Pull published images
 
@@ -154,7 +154,7 @@ No Azure subscription is needed to clone, build, run, test, scan, or publish thi
 - [x] Generate SBOM and provenance attestations.
 - [x] Sign and verify published images with keyless Cosign.
 - [x] Pull published image digests and smoke-test sample applications.
-- [ ] Add scheduled rebuilds for upstream security updates.
+- [x] Run a weekly scheduled rebuild and vulnerability scan for upstream security updates.
 - [ ] Add optional OIDC-based ACR publishing.
 - [ ] Add multi-architecture builds (linux/amd64, linux/arm64).
 - [ ] Publish versioned release notes and a compatibility matrix.
